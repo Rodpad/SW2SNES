@@ -11,15 +11,15 @@ include $(DEVKITPRO)/libounce/switch2_rules
 
 APP_TITLE	:=	SW2SNES
 APP_AUTHOR	:=	Rodpad
-APP_VERSION	:=	1.4.0-exp.1
+APP_VERSION	:=	1.4.0-exp.2
 
 TARGET		:=	sw2snes
 BUILD		:=	build
 S9X		:=	third_party/snes9x
 LC		:=	$(S9X)/libretro/libretro-common
-SOURCES		:=	source native $(S9X) $(S9X)/apu $(S9X)/apu/bapu/dsp $(S9X)/apu/bapu/smp $(LC)/compat $(LC)/encodings $(LC)/file $(LC)/streams $(LC)/string $(LC)/time $(LC)/vfs
+SOURCES		:=	source sw2ui/source native $(S9X) $(S9X)/apu $(S9X)/apu/bapu/dsp $(S9X)/apu/bapu/smp $(LC)/compat $(LC)/encodings $(LC)/file $(LC)/streams $(LC)/string $(LC)/time $(LC)/vfs
 DATA		:=	data
-INCLUDES	:=	source $(S9X) $(S9X)/apu $(S9X)/apu/bapu $(S9X)/libretro $(LC)/include
+INCLUDES	:=	source sw2ui/source $(S9X) $(S9X)/apu $(S9X)/apu/bapu $(S9X)/libretro $(LC)/include
 ROMFS		:=	romfs
 ICON		:=	sw2snes.jpg
 
@@ -42,7 +42,7 @@ export DEPSDIR	:=	$(CURDIR)/$(BUILD)
 CFILES		:=	c4emu.c msu1.c zipfile.c srtc.c obc1.c bsflash.c tile.c bsx.c spc7110.c fxemu.c sdd1.c seta.c sa1hw.c dsp.c \
 			compat_posix_string.c compat_strcasestr.c compat_snprintf.c compat_strl.c fopen_utf8.c encoding_utf.c encoding_deflate.c \
 			file_path.c file_path_io.c file_stream.c file_stream_transforms.c stdstring.c rtime.c vfs_implementation.c vfs_hybrid.c retro_dirent.c
-CPPFILES	:=	$(notdir $(wildcard source/*.cpp)) bridge_snes9x.cpp \
+CPPFILES	:=	$(notdir $(wildcard source/*.cpp)) $(notdir $(wildcard sw2ui/source/*.cpp)) bridge_snes9x.cpp \
 			apu.cpp sdsp.cpp smp.cpp smp_state.cpp cheats2.cpp clip.cpp controls.cpp cpu.cpp cpuexec.cpp cpuops.cpp crosshairs.cpp dma.cpp gfx.cpp \
 			globals.cpp loadzip.cpp memmap.cpp ppu.cpp sa1.cpp sa1cpu.cpp snapshot.cpp sha256.cpp bml.cpp fscompat.cpp
 export LD	:=	$(CXX)
