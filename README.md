@@ -8,7 +8,7 @@ native C++ with OpenGL ES, built with devkitPro and the Switch 2 devkit
 
 No game ROMs are included or provided.
 
-<img width="1920" height="1080" alt="image" src="https://github.com/user-attachments/assets/8572f706-2455-44d2-bb2a-ae643969b65b" />
+<img width="1920" height="1080" alt="image" src="https://github.com/user-attachments/assets/b6233b79-10ad-48e5-9808-d9840623eb1f" />
 
 ## Installing
 
