@@ -1522,6 +1522,7 @@ static int settingsFixedRows() {
 }
 
 #include "widgets.inc"  // (shared: sw2ui/source)
+#define SW2_SNES_BOX_ROTATE
 #include "artpanel.inc"  // (shared: sw2ui/source)
 #include "browser.inc"  // (shared: sw2ui/source)
 #define SET_ROW_H ROW_H  // as the game list's rows
