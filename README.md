@@ -55,6 +55,8 @@ app's file cannot be replaced.)
 - Touch on every screen (tap, hold to highlight, drag to scroll), with an on-screen Menu button
   during play; UI size Normal (larger, easier to tap) or Compact
 - Themes: Dark, Light, Black, Blue, Purple, Red, Green, Orange, Retro and Retro Colour
+- Updates from inside the app: Settings -> App -> Check for updates downloads the newest version from GitHub,
+  installs it and restarts. Updates: Stable (tested versions) or Preview (new features first)
 - Button remapping screen per player (all games, or one game), including turbo and stick directions
 - Single Joy-Cons held sideways work as a controller, with position-based button hints
 - Game Genie and Pro Action Replay codes (on-screen editor)
