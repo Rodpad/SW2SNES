@@ -46,7 +46,7 @@ app's file cannot be replaced.)
 - GPU shaders: CRT-Royale (lite), CRT-Geom, CRT-Lottes, CRT-Easymode, CRT-Aperture,
   zfast CRT, LCD grid, Scale2x, sharp bilinear, bilinear
 - NTSC signal simulation (composite, composite with dot crawl, S-Video)
-- Curvature, rounded corners, vignette and brightness boost
+- Curvature (Very light to Strong), rounded corners with soft edges, vignette and brightness boost
 - Aspect ratio, integer or fit scaling, overscan
 - 4 save-state slots per game, battery saves, and a Quick-resume save made when you quit (which can load by itself next time)
 - Two players, with separate button mapping and turbo for each
