@@ -186,6 +186,7 @@ EXPORT int snes_video_width() { return frame_w; }
 EXPORT int snes_video_height() { return frame_h; }
 EXPORT int snes_has_frame() { return have_frame ? 1 : 0; }
 
+EXPORT int snes_is_pal() { return loaded && Settings.PAL ? 1 : 0; }  // a 50 Hz (PAL) game
 EXPORT int snes_has_battery() { return loaded && Memory.SRAMSize ? 1 : 0; }
 EXPORT uint8_t* snes_sram() { return Memory.SRAM; }
 EXPORT int snes_sram_size() { return loaded && Memory.SRAMSize ? (1 << (Memory.SRAMSize + 3)) * 128 : 0; }

@@ -22,6 +22,7 @@ int snes_video_pitch();
 int snes_video_width();
 int snes_video_height();
 int snes_has_battery();
+int snes_is_pal();
 uint8_t* snes_sram();
 int snes_sram_size();
 long snes_state_size();
@@ -63,7 +64,7 @@ const CoreApi SNES9X_CORE = {
     snes_set_audio, snes_set_audio_ratio, snes_audio_take, snes_audio, snes_audio_reset, snes_set_audio_discard,
     snes_video, snes_video_pitch, snes_video_width, snes_video_height,
     snes_has_battery, snes_sram, snes_sram_size, snes_state_save, snes_state_buffer, snes_state_load,
-    runahead, snes_set_cheats, snes_cheat_valid,
+    runahead, snes_set_cheats, snes_cheat_valid, snes_is_pal,
 };
 
 /* ---------------- Rewind history ----------------

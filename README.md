@@ -41,12 +41,19 @@ app's file cannot be replaced.)
 - Snes9x (libretro), including its enhancement-chip support (SuperFX, SA-1, DSP-n, CX4, S-DD1, SPC7110 and others)
 - Hi-res and interlaced modes (512 wide, 448/478 high)
 - Low input latency: one frame in flight, run-ahead (1–2 frames), frame delay at 60 Hz
-- 120 Hz / VRR on the Switch 2 screen
+- 120 Hz where the screen supports it (the Switch 2 screen, 120 Hz TVs), otherwise 60 Hz: each frame shown for two refreshes,
+  so frame times are perfectly even
 - Rewind (hold ZL) and fast-forward (hold or toggle ZR)
 - GPU shaders: CRT-Royale (lite), CRT-Geom, CRT-Lottes, CRT-Easymode, CRT-Aperture,
   zfast CRT, LCD grid, Scale2x, sharp bilinear, bilinear
 - NTSC signal simulation (composite, composite with dot crawl, S-Video)
 - Curvature (Very light to Strong), rounded corners with soft edges, vignette and brightness boost
+- Motion (at 120 Hz): CRT beam simulator (LCD or OLED), each frame shown as two refreshes of a rolling,
+  CRT-like scan for sharper motion at the same brightness; BFI (black frame insertion, docked) for the
+  sharpest motion at half the brightness; or framegen, an in-between frame from each part of the
+  picture's motion for smoother 120 fps movement (the frame itself one refresh later). In 50 Hz games
+  (with VRR) BFI and framegen only
+- 50 Hz (PAL) games run at 50 frames a second: with VRR on the Switch 2 screen, evenly paced
 - Aspect ratio, integer or fit scaling, overscan
 - 4 save-state slots per game, battery saves, and a Quick-resume save made when you quit (which can load by itself next time)
 - Two players, with separate button mapping and turbo for each
