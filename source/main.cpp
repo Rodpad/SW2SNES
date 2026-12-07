@@ -121,13 +121,22 @@ static void applyTheme(int i) {
 }
 static Color col(uint32_t c, float a = 1) { return gfx::rgb(c, a); }
 
+static const vector<string> TV_BORDERS = {"Off", "", "", "Silver Grille", "", "", "", "RetroArch Digital", "", "", "", "Charcoal Grille (flat)", "Charcoal Panels (flat)", "Silver Grille (flat)", "Charcoal Grille (flat night)", "Charcoal Panels (flat night)", "Silver Grille (flat night)", "", "", "Silver Grille (night)", "", "", "", "RetroArch Digital (night)", ""};
+// Display order groups variants; the IDs remain stable in saved settings.
+static const vector<int> TV_BORDER_ORDER = {0, 11, 14, 12, 15, 3, 13, 19, 16, 7, 23};
+static vector<string> tvBorderChoices() { vector<string> names; for (int id : TV_BORDER_ORDER) names.push_back(TV_BORDERS[id]); return names; }
+static int tvBorderChoice(int id) { auto i = std::find(TV_BORDER_ORDER.begin(), TV_BORDER_ORDER.end(), id); return i == TV_BORDER_ORDER.end() ? 0 : (int)(i - TV_BORDER_ORDER.begin()); }
+static int tvBorder = 0;
 static const vector<string> ASPECTS = {"1:1", "8:7", "4:3", "Stretch"}, SCALES = {"Integer", "Fit"}, CROPS = {"Show all", "Hide sides", "Hide all edges"};
 static const vector<string> CRT_STYLES = {"Off", "Scanlines", "Soft scanlines", "Bold scanlines", "Aperture grille", "Scanlines + grille",
                                           "Slot mask", "Shadow mask", "Dot mask", "LCD matrix", "Screen door"};
 static const vector<int> CRT_CHOICES = {0, 1, 2, 3, 4, 5, 9, 10};
 // Picture effects: rounded corners and vignette (all black-only, default off).
-static const vector<string> CORNER_RADII = {"Off", "Small", "Medium", "Large", "Extra large"};
-static const float CORNER_RADIUS_FRAC[5] = {0, 0.04f, 0.07f, 0.11f, 0.16f};  // of picture height
+// Stored values 0..4 retain their original meaning; 5 is the new Very small.
+static const vector<string> CORNER_RADII = {"Off", "Very small", "Small", "Medium", "Large", "Extra large"};
+static const float CORNER_RADIUS_FRAC[6] = {0, 0.04f, 0.07f, 0.11f, 0.16f, 0.02f};
+static int cornerRadiusChoice(int value) { return value == 5 ? 1 : value > 0 ? value + 1 : 0; }
+static int cornerRadiusValue(int choice) { return choice == 1 ? 5 : choice > 1 ? choice - 1 : 0; }  // of picture height
 static const vector<string> CORNER_SOFTNESS = {"Sharp", "Low", "Medium", "High"};
 static const float CORNER_SOFT_FRAC[4] = {0, 0.006f, 0.015f, 0.03f};  // of picture height ("Sharp" = 1 px anti-aliasing)
 static const vector<string> VIGNETTES = {"Off", "Light", "Medium", "Strong"};
@@ -135,8 +144,12 @@ static const float VIGNETTE_STRENGTH[4] = {0, 0.3f, 0.5f, 0.75f};
 static const vector<string> VIGNETTE_SIZES = {"Small", "Medium", "Large"};
 static const float VIGNETTE_START[3] = {0.75f, 0.5f, 0.2f};  // where darkening begins (0 centre .. 1 corner)
 // GPU shaders (romfs:/shaders). "None" keeps exact pixels and the CRT styles.
-static const vector<string> SHADERS = {"None", "Sharp bilinear", "Bilinear", "Scale2x", "CRT-Geom", "CRT-Lottes", "zfast CRT", "CRT-Easymode", "CRT-Aperture", "LCD grid", "CRT-Royale"};
-static const vector<string> SHADER_FILES = {"none.glsl", "sharp_bilinear.glsl", "bilinear.glsl", "scale2x.glsl", "crt_geom.glsl", "crt_lottes.glsl", "zfast_crt.glsl", "crt_easymode.glsl", "crt_aperture.glsl", "lcd_grid.glsl", "crt_royale.glsl"};
+static const vector<string> SHADERS = {"None", "Sharp bilinear", "Bilinear", "Scale2x", "CRT-Geom", "CRT-Lottes", "zfast CRT", "CRT-Easymode", "CRT-Aperture", "LCD grid", "CRT-Royale", "Scale3x", "Scale4x"};
+static const vector<string> SHADER_FILES = {"none.glsl", "sharp_bilinear.glsl", "bilinear.glsl", "scale2x.glsl", "crt_geom.glsl", "crt_lottes.glsl", "zfast_crt.glsl", "crt_easymode.glsl", "crt_aperture.glsl", "lcd_grid.glsl", "crt_royale.glsl", "scale3x.glsl", "scale4x.glsl"};
+// Group the scaling filters in the menu without changing saved shader IDs.
+static const vector<int> SHADER_ORDER = {0, 1, 2, 3, 11, 12, 4, 5, 6, 7, 8, 9, 10};
+static vector<string> shaderChoices() { vector<string> names; for (int id : SHADER_ORDER) names.push_back(SHADERS[id]); return names; }
+static int shaderChoice(int id) { auto i = std::find(SHADER_ORDER.begin(), SHADER_ORDER.end(), id); return i == SHADER_ORDER.end() ? 0 : (int)(i - SHADER_ORDER.begin()); }
 // Brightness boost (AutoHDR-style lift in SDR): exponent k of 1-(1-c)^k.
 static const vector<string> BOOSTS = {"Off", "Low", "Medium", "High"};
 static const float BOOST_K[4] = {1.0f, 1.3f, 1.6f, 2.0f};
@@ -188,11 +201,46 @@ static int beamMode = 0;  // Motion: Off, CRT beam (LCD), CRT beam (OLED), BFI, 
 static int rewindMode = 1, rewindSpeed = 0;
 // Advanced options: hidden by default, leaving what a console's own emulator offers.
 static bool showAdvanced = false;  // default: hidden (also after Reset all settings)
-static const vector<string> ADVANCED_SETTINGS = {"Scale", "Overscan", "Signal", "Curvature", "Corner radius", "Corner softness", "Vignette", "Vignette size",
+static const vector<string> ADVANCED_SETTINGS = {"Scale", "Overscan", "Signal", "Curvature", "Corner radius", "Corner softness", "Vignette strength", "Vignette size",
     "Brightness boost", "Stats", "Debug logging", "Run-ahead", "Frame delay (60 Hz)", "Audio buffer", "Display", "In-game menu background", "Audio filter", "Turbo speed"};
-static const vector<string> ADVANCED_MENU = {"Run-ahead", "Stats", "Scale", "Overscan", "Signal", "Curvature", "Corner radius", "Corner softness", "Vignette",
+static const vector<string> ADVANCED_MENU = {"Run-ahead", "Stats", "Scale", "Overscan", "Signal", "Curvature", "Corner radius", "Corner softness", "Vignette strength",
     "Vignette size", "Brightness boost", "Settings for", "Save screenshot", "Cheats..."};
 static int cornerRadius = 1, cornerSoftness = 1, vignette = 1, vignetteSize = 0, curvature = 0, shader = 6, signalMode = 0, boost = 0;
+// Effects belonging to the no-border mode are kept independently of presets.
+struct NoBorderEffects { int corner, softness, vignette, vignetteSize, curve; };
+static NoBorderEffects noBorderEffects = {1, 1, 1, 0, 0};
+static NoBorderEffects currentNoBorderEffects() { return {cornerRadius, cornerSoftness, vignette, vignetteSize, curvature}; }
+static void restoreNoBorderEffects() {
+  cornerRadius = noBorderEffects.corner; cornerSoftness = noBorderEffects.softness;
+  vignette = noBorderEffects.vignette; vignetteSize = noBorderEffects.vignetteSize; curvature = noBorderEffects.curve;
+}
+// Border effects are fixed to their preset, including when loading saved settings.
+static void applyTvBorderEffects() {
+  const int value = tvBorder;
+  if (!value) return;
+  if (value >= 11 && value <= 16) {
+    curvature = 0; cornerRadius = 0; vignette = 1; vignetteSize = 0;
+  } else if ((value >= 1 && value <= 3) || (value >= 17 && value <= 19) || value == 23) {
+    curvature = 2; cornerRadius = 1; cornerSoftness = 2; vignette = 1; vignetteSize = 0;
+  } else if ((value >= 7 && value <= 10) || value == 24) {
+    curvature = 2; cornerRadius = 5; cornerSoftness = 1; vignette = 1; vignetteSize = 0;
+  } else if (value == 4 || value == 20) {
+    curvature = 1; cornerRadius = 5; cornerSoftness = 1; vignette = 1; vignetteSize = 0;
+  } else if (value == 5 || value == 6 || value == 21 || value == 22) {
+    curvature = 2; cornerRadius = 2; cornerSoftness = 3; vignette = 2; vignetteSize = 2;
+  }
+}
+static void selectTvBorder(int value) {
+  if (value == tvBorder) return;
+  if (!tvBorder && value) noBorderEffects = currentNoBorderEffects();
+  tvBorder = value;
+  if (tvBorder) applyTvBorderEffects(); else restoreNoBorderEffects();
+}
+static vector<string> borderEffectChoices(const vector<string>& choices, int current) {
+  return tvBorder ? vector<string>{choices[current] + " (TV border)"} : choices;
+}
+static int borderEffectIndex(int current) { return tvBorder ? 0 : current; }
+
 // Button mapping per player (Switch A, B, X, Y, L, R -> FACE_CHOICES).
 static int faceMap[NFACE] = {0, 1, 2, 3, 4, 5}, faceMap2[NFACE] = {0, 1, 2, 3, 4, 5};
 static int remapPlayer = 0;  // Settings: whose buttons the mapping rows edit (not saved)
@@ -315,7 +363,7 @@ static int selected = 0, top = 0, listView = 0, btnIndex = 0;
 static string focusArea = "list";
 static double exitArmed = 0;
 
-struct GameVals { int aspect, scale, crop, crt, palette, faces[NFACE], faces2p[NFACE], turbo, volume, filter, corner, cornerSoft, vignette, vignetteSize, curve, shader, signal, boost; };
+struct GameVals { int aspect, scale, crop, crt, palette, faces[NFACE], faces2p[NFACE], turbo, volume, filter, corner, cornerSoft, vignette, vignetteSize, curve, shader, signal, boost, tvBorder; NoBorderEffects noBorder; };
 struct Cheat { string code, desc; bool on; };
 struct Patch { long offset; uint8_t orig; };
 struct Running {
@@ -412,7 +460,7 @@ static int indexOf(const vector<string>& v, const string& s) { auto it = std::fi
 static string SETTINGS() { return string(DATA_DIR) + "/settings.json"; }
 static GameVals gameValues() {
   GameVals g = {aspectMode, scaleMode, cropMode, crtStyle, paletteMode, {faceMap[0], faceMap[1], faceMap[2], faceMap[3], faceMap[4], faceMap[5]}, {faceMap2[0], faceMap2[1], faceMap2[2], faceMap2[3], faceMap2[4], faceMap2[5]}, turboRate, volumeLevel, audioFilter,
-                cornerRadius, cornerSoftness, vignette, vignetteSize, curvature, shader, signalMode, boost};
+                cornerRadius, cornerSoftness, vignette, vignetteSize, curvature, shader, signalMode, boost, tvBorder, tvBorder ? noBorderEffects : currentNoBorderEffects()};
   return g;
 }
 static int pick(const Json* x, int n, int d) { return x && x->isNum() && x->n >= 0 && x->n < n ? (int)x->n : d; }
@@ -420,7 +468,7 @@ static void setGameValues(const GameVals& g) {
   aspectMode = g.aspect; scaleMode = g.scale; cropMode = g.crop; crtStyle = g.crt; paletteMode = g.palette;
   for (int i = 0; i < NFACE; i++) { faceMap[i] = g.faces[i]; faceMap2[i] = g.faces2p[i]; }
   turboRate = g.turbo; volumeLevel = g.volume; audioFilter = g.filter;
-  cornerRadius = g.corner; cornerSoftness = g.cornerSoft; vignette = g.vignette; vignetteSize = g.vignetteSize; curvature = g.curve; shader = g.shader; signalMode = g.signal; boost = g.boost;
+  cornerRadius = g.corner; cornerSoftness = g.cornerSoft; vignette = g.vignette; vignetteSize = g.vignetteSize; curvature = g.curve; shader = g.shader; signalMode = g.signal; boost = g.boost; tvBorder = g.tvBorder; noBorderEffects = g.noBorder; if (std::find(TV_BORDER_ORDER.begin(), TV_BORDER_ORDER.end(), tvBorder) == TV_BORDER_ORDER.end()) tvBorder = 0; applyTvBorderEffects();
 }
 static void setGameValuesJson(const Json& v) {
   aspectMode = pick(v.get("aspect"), ASPECTS.size(), aspectMode); scaleMode = pick(v.get("scale"), SCALES.size(), scaleMode); cropMode = pick(v.get("crop"), CROPS.size(), cropMode);
@@ -436,10 +484,26 @@ static void setGameValuesJson(const Json& v) {
   shader = pick(v.get("shader"), SHADERS.size(), shader);
   signalMode = pick(v.get("signal"), SIGNALS.size(), signalMode);
   boost = pick(v.get("boost"), BOOSTS.size(), boost);
+  tvBorder = pick(v.get("tvBorder"), TV_BORDERS.size(), tvBorder);
+  if (std::find(TV_BORDER_ORDER.begin(), TV_BORDER_ORDER.end(), tvBorder) == TV_BORDER_ORDER.end()) tvBorder = 0;
+  if (const Json* o = v.get("noBorderEffects"); o && o->type == Json::OBJ) {
+    noBorderEffects.corner = pick(o->get("corner"), CORNER_RADII.size(), noBorderEffects.corner);
+    noBorderEffects.softness = pick(o->get("cornerSoft"), CORNER_SOFTNESS.size(), noBorderEffects.softness);
+    noBorderEffects.vignette = pick(o->get("vignette"), VIGNETTES.size(), noBorderEffects.vignette);
+    noBorderEffects.vignetteSize = pick(o->get("vignetteSize"), VIGNETTE_SIZES.size(), noBorderEffects.vignetteSize);
+    noBorderEffects.curve = pick(o->get("curve"), CURVATURES.size(), noBorderEffects.curve);
+  } else if (!tvBorder) noBorderEffects = currentNoBorderEffects();
+  applyTvBorderEffects();
   const Json* f = v.get("faces");
   if (f && f->isArr() && f->a.size() == NFACE) for (int i = 0; i < NFACE; i++) faceMap[i] = pick(&f->a[i], FACE_CHOICES.size(), FACE_DEFAULT[i]);
   const Json* f2 = v.get("facesP2");
   if (f2 && f2->isArr() && f2->a.size() == NFACE) for (int i = 0; i < NFACE; i++) faceMap2[i] = pick(&f2->a[i], FACE_CHOICES.size(), FACE_DEFAULT[i]);
+}
+static Json noBorderEffectsJson(const NoBorderEffects& e) {
+  Json j = Json::object();
+  j.set("corner", Json::number(e.corner)); j.set("cornerSoft", Json::number(e.softness));
+  j.set("vignette", Json::number(e.vignette)); j.set("vignetteSize", Json::number(e.vignetteSize)); j.set("curve", Json::number(e.curve));
+  return j;
 }
 static Json gameJson(const GameVals& g) {
   Json j = Json::object();
@@ -450,6 +514,7 @@ static Json gameJson(const GameVals& g) {
   Json f2 = Json::array(); for (int i = 0; i < NFACE; i++) f2.a.push_back(Json::number(g.faces2p[i]));
   j.set("facesP2", f2); j.set("turbo", Json::number(g.turbo)); j.set("volume", Json::number(g.volume)); j.set("filter", Json::number(g.filter));
   j.set("corner", Json::number(g.corner)); j.set("cornerSoft", Json::number(g.cornerSoft)); j.set("vignette", Json::number(g.vignette)); j.set("vignetteSize", Json::number(g.vignetteSize)); j.set("curve", Json::number(g.curve)); j.set("curvature", Json::number(g.curve > 1 ? g.curve - 1 : g.curve)); j.set("shader", Json::number(g.shader)); j.set("signal", Json::number(g.signal)); j.set("boost", Json::number(g.boost));
+  j.set("tvBorder", Json::number(g.tvBorder)); j.set("noBorderEffects", noBorderEffectsJson(g.noBorder));
   return j;
 }
 static Json strings(const vector<string>& v) { Json a = Json::array(); for (auto& s : v) a.a.push_back(Json::string(s)); return a; }
@@ -464,6 +529,7 @@ static Json settingsJson(const GameVals& g) {
   j.set("facesP2", f2); j.set("turbo", Json::number(g.turbo)); j.set("palette", Json::number(g.palette));
   j.set("volume", Json::number(g.volume)); j.set("filter", Json::number(g.filter));
   j.set("corner", Json::number(g.corner)); j.set("cornerSoft", Json::number(g.cornerSoft)); j.set("vignette", Json::number(g.vignette)); j.set("vignetteSize", Json::number(g.vignetteSize)); j.set("curve", Json::number(g.curve)); j.set("curvature", Json::number(g.curve > 1 ? g.curve - 1 : g.curve)); j.set("shader", Json::number(g.shader)); j.set("signal", Json::number(g.signal)); j.set("boost", Json::number(g.boost));
+  j.set("tvBorder", Json::number(g.tvBorder)); j.set("noBorderEffects", noBorderEffectsJson(g.noBorder));
   j.set("recent", strings(recentGames)); j.set("favourites", strings(favourites));
   Json sorts = Json::array();
   for (int sort : romSortByView) sorts.a.push_back(Json::number(sort));
@@ -491,7 +557,7 @@ static void applySettingsJson(const Json& v) {
   Json gv = Json::object();
   if (const Json* f = v.get("faces2")) gv.set("faces", *f);
   if (const Json* f = v.get("facesP2")) gv.set("facesP2", *f);
-  for (const char* k : {"turbo", "palette", "volume", "filter", "aspect", "scale", "crop", "corner", "cornerSoft", "vignette", "vignetteSize", "curvature", "curve", "shader", "signal", "boost"}) if (const Json* x = v.get(k)) gv.set(k, *x);
+  for (const char* k : {"turbo", "palette", "volume", "filter", "aspect", "scale", "crop", "corner", "cornerSoft", "vignette", "vignetteSize", "curvature", "curve", "shader", "signal", "boost", "tvBorder", "noBorderEffects"}) if (const Json* x = v.get(k)) gv.set(k, *x);
   setGameValuesJson(gv);
   if (const Json* r = v.get("recent")) if (r->isArr()) { recentGames.clear(); for (auto& x : r->a) if (x.isStr() && (int)recentGames.size() < RECENT_MAX) recentGames.push_back(x.s); }
   if (const Json* r = v.get("favourites")) if (r->isArr()) { favourites.clear(); for (auto& x : r->a) if (x.isStr()) favourites.push_back(x.s); }
@@ -789,6 +855,7 @@ static int logW() { return W > 256 ? W / 2 : W; }
 static int logH() { return H > 240 ? H / 2 : H; }
 static int picX = 0, picY = 0, picW = 0, picH = 0, picCX = 0, picCY = 0, picCW = 0, picCH = 0;
 static double picSX = 0, picSY = 0;
+static bool tvBorderVisible = false;
 static string crtKey;
 // Port of fitPicture(): Integer = whole-number pixel sizes closest to the
 // aspect; Fit = largest exact aspect; crop offsets the image.
@@ -796,15 +863,49 @@ static void fitPicture() {
   int vw = gfx::SCREEN_W, vh = gfx::SCREEN_H;
   int lw = logW(), lh = logH(), kx = W / lw, ky = H / lh;
   int cx = cropMode >= 1 ? 8 : 0, cy = cropMode >= 2 ? 8 : 0, cw = lw - 2 * cx, ch = lh - 2 * cy;
-  double par = aspectMode == 1 ? 8.0 / 7.0 : aspectMode == 2 ? (4.0 / 3.0) * ch / cw : 1, sx, sy;
-  if (scaleMode == 0 && vh >= ch && vw >= cw) {
-    int maxX = vw / cw, maxY = vh / ch;
-    if (aspectMode == 3) { sx = maxX; sy = maxY; }
-    else { sy = maxY; sx = std::max(1, std::min(maxX, (int)lround(sy * par))); if (sx * cw > vw) sx = maxX; }
-  } else if (aspectMode == 3) { sx = (double)vw / cw; sy = (double)vh / ch; }
-  else { double fit = std::min(vw / (cw * par), (double)vh / ch); sy = fit; sx = fit * par; }
+  // 4:3 describes the full uncropped picture. Cropping must not alter pixel shape.
+  const int effectiveAspect = tvBorder ? 2 : aspectMode;
+  double par = effectiveAspect == 1 ? 8.0 / 7.0 : effectiveAspect == 2 ? (4.0 / 3.0) * lh / lw : 1, sx, sy;
+  // Fit a fixed reference frame, not the selected crop, so overscan never zooms.
+  // A selected border uses its own opening and ignores the stored Scale setting.
+  // Test the full-screen fit first so a small picture never gets a border.
+  if (tvBorder || scaleMode != 0) {
+    if (effectiveAspect == 3) { sx = (double)vw / lw; sy = (double)vh / lh; }
+    else { double fit = std::min(vw / (lw * par), (double)vh / lh); sy = fit; sx = fit * par; }
+  } else if (vh >= lh && vw >= lw) {
+    int maxX = vw / lw, maxY = vh / lh;
+    if (effectiveAspect == 3) { sx = maxX; sy = maxY; }
+    else { sy = maxY; sx = std::max(1, std::min(maxX, (int)lround(sy * par))); if (sx * lw > vw) sx = maxX; }
+  } else if (effectiveAspect == 3) { sx = (double)vw / lw; sy = (double)vh / lh; }
+  else { double fit = std::min(vw / (lw * par), (double)vh / lh); sy = fit; sx = fit * par; }
   int w = (int)lround(cw * sx), h = (int)lround(ch * sy);
-  picX = (vw - w) / 2; picY = (vh - h) / 2; picW = w; picH = h; picSX = sx; picSY = sy;
+  int x = (vw - w) / 2, y = (vh - h) / 2;
+  tvBorderVisible = tvBorder != 0 && h >= vh * 4 / 5 && w >= vw / 2;
+  if (tvBorderVisible) {
+    // Largest transparent 4:3 rectangles measured in each unmodified 3840x2160
+    // overlay, in image coordinates. Leave a 3-source-pixel safety margin.
+    struct Aperture { int x, y, w, h; };
+    static const Aperture opening[] = {
+      {0, 0, 0, 0}, {794, 230, 2266, 1700}, {794, 230, 2266, 1700},
+      {794, 230, 2266, 1700}, {938, 317, 1965, 1474}, {768, 360, 1918, 1439},
+      {1138, 495, 1565, 1174}, {711, 167, 2434, 1826}, {794, 230, 2266, 1700},
+      {794, 230, 2266, 1700}, {794, 230, 2266, 1700},
+      {590, 73, 2660, 1995}, {590, 73, 2660, 1995}, {590, 73, 2660, 1995},
+      {590, 73, 2660, 1995}, {590, 73, 2660, 1995}, {590, 73, 2660, 1995},
+      {794, 230, 2266, 1700}, {794, 230, 2266, 1700}, {794, 230, 2266, 1700},
+      {938, 317, 1965, 1474}, {768, 360, 1918, 1439}, {1138, 495, 1565, 1174},
+      {711, 167, 2434, 1826}, {794, 230, 2266, 1700}
+    };
+    const Aperture& a = opening[tvBorder];
+    const int left = (int)ceil((a.x + 3.0) * vw / 3840), top = (int)ceil((a.y + 3.0) * vh / 2160);
+    const int right = (int)floor((a.x + a.w - 3.0) * vw / 3840), bottom = (int)floor((a.y + a.h - 3.0) * vh / 2160);
+    const int maxW = right - left, maxH = bottom - top;
+    // Keep the same screen rectangle for every overscan choice. Cropping
+    // zooms the selected source slightly so it still fills the TV opening.
+    w = maxW; h = maxH; x = left; y = top;
+    sx = (double)w / cw; sy = (double)h / ch;
+  }
+  picX = x; picY = y; picW = w; picH = h; picSX = sx; picSY = sy;
   picCX = cx * kx; picCY = cy * ky; picCW = cw * kx; picCH = ch * ky;  // source rectangle in frame pixels
 }
 static double emuFrames = 0;
@@ -1343,7 +1444,7 @@ static MenuItem opt(const string& l, std::function<vector<string>()> c, std::fun
 }
 static bool settingsOnBack = false, menuOnBack = false;  // the cursor is on the tab row's Back button
 static bool menuHasTabs = false;  // the main in-game menu: its categories show as tabs (L / R)
-static const vector<string> MENU_CATS = {"Game", "Emulation", "Picture", "Controls"};
+static const vector<string> MENU_CATS = {"Game", "Emulation", "Picture", "Effects", "Controls"};
 static int menuCat = 0;  // menuIndex -1: the cursor is on the category tabs
 static void showMenuItems(const string& title, const vector<MenuItem>& items) { menuItems = items; menuTitle = title; menuIndex = 0; menuTop = 0; menuHasTabs = false; }
 static bool captureRequested = false;
@@ -1400,17 +1501,18 @@ static vector<MenuItem> menuItemsFor(int cat, bool adv) {
       act("Quit game", [] { closeMenu(); fadeThen([] { if (running) quitGame(); }); }),  // (the menu goes first: the game fades)
       opt("Run-ahead", [] { return RUN_AHEADS; }, [] { return runAhead; }, [](int v) { runAhead = v; }, saveSettings),
       opt("Stats", [] { return STATS_LEVELS; }, [] { return statsLevel; }, [](int v) { statsLevel = v; }, [] { resetGraph(); saveSettings(); }),
-      opt("Aspect", [] { return ASPECTS; }, [] { return aspectMode; }, [](int v) { aspectMode = v; }, pictureChanged),
-      opt("Scale", [] { return vector<string>{scaleLabel(0), scaleLabel(1)}; }, [] { return scaleMode; }, [](int v) { scaleMode = v; }, pictureChanged),
+      opt("TV border", [] { return tvBorderChoices(); }, [] { return tvBorderChoice(tvBorder); }, [](int v) { selectTvBorder(TV_BORDER_ORDER[v]); }, pictureChanged),
+      opt("Aspect", [] { return tvBorder ? vector<string>{"4:3 (TV border)"} : ASPECTS; }, [] { return tvBorder ? 0 : aspectMode; }, [](int v) { if (!tvBorder) aspectMode = v; }, pictureChanged),
+      opt("Scale", [] { return tvBorder ? vector<string>{"Automatic (TV border)"} : vector<string>{scaleLabel(0), scaleLabel(1)}; }, [] { return tvBorder ? 0 : scaleMode; }, [](int v) { if (!tvBorder) scaleMode = v; }, pictureChanged),
       opt("Overscan", [] { return CROPS; }, [] { return cropMode; }, [](int v) { cropMode = v; }, pictureChanged),
       opt("Signal", [] { return SIGNALS; }, [] { return signalMode; }, [](int v) { signalMode = v; }, pictureChanged),
-      opt("Shader", [] { return SHADERS; }, [] { return shader; }, [](int v) { shader = v; }, pictureChanged),
+      opt("Shader", [] { return shaderChoices(); }, [] { return shaderChoice(shader); }, [](int v) { shader = SHADER_ORDER[v]; }, pictureChanged),
       opt("Brightness boost", [] { return BOOSTS; }, [] { return boost; }, [](int v) { boost = v; }, pictureChanged),
-      opt("Curvature", [] { return CURVATURES; }, [] { return curvature; }, [](int v) { curvature = v; }, pictureChanged),
-      opt("Corner radius", [] { return CORNER_RADII; }, [] { return cornerRadius; }, [](int v) { cornerRadius = v; }, pictureChanged),
-      opt("Corner softness", [] { return CORNER_SOFTNESS; }, [] { return cornerSoftness; }, [](int v) { cornerSoftness = v; }, pictureChanged),
-      opt("Vignette", [] { return VIGNETTES; }, [] { return vignette; }, [](int v) { vignette = v; }, pictureChanged),
-      opt("Vignette size", [] { return VIGNETTE_SIZES; }, [] { return vignetteSize; }, [](int v) { vignetteSize = v; }, pictureChanged),
+      opt("Curvature", [] { return borderEffectChoices(CURVATURES, curvature); }, [] { return borderEffectIndex(curvature); }, [](int v) { if (!tvBorder) curvature = v; }, pictureChanged),
+      opt("Corner radius", [] { return borderEffectChoices(CORNER_RADII, cornerRadiusChoice(cornerRadius)); }, [] { return borderEffectIndex(cornerRadiusChoice(cornerRadius)); }, [](int v) { if (!tvBorder) cornerRadius = cornerRadiusValue(v); }, pictureChanged),
+      opt("Corner softness", [] { return borderEffectChoices(CORNER_SOFTNESS, cornerSoftness); }, [] { return borderEffectIndex(cornerSoftness); }, [](int v) { if (!tvBorder) cornerSoftness = v; }, pictureChanged),
+      opt("Vignette strength", [] { return borderEffectChoices(VIGNETTES, vignette); }, [] { return borderEffectIndex(vignette); }, [](int v) { if (!tvBorder) vignette = v; }, pictureChanged),
+      opt("Vignette size", [] { return borderEffectChoices(VIGNETTE_SIZES, vignetteSize); }, [] { return borderEffectIndex(vignetteSize); }, [](int v) { if (!tvBorder) vignetteSize = v; }, pictureChanged),
       opt("Motion", beamChoices, beamGet, beamSet, saveSettings),
       opt("Settings for", [] { return vector<string>{"All games", "This game"}; }, [] { return running->perGame ? 1 : 0; }, [](int v) { setPerGame(v != 0); },
           [] { pictureChanged(); refreshPicture(); }),
@@ -1439,12 +1541,16 @@ static vector<MenuItem> menuItemsFor(int cat, bool adv) {
   };
   vector<MenuItem> kept;
   static const vector<string> EMU = {"Run-ahead", "Rewind speed", "Fast-forward speed", "Turbo speed", "Stats"};
-  static const vector<string> PIC = {"Aspect", "Scale", "Overscan", "Signal", "Shader", "Brightness boost", "Curvature", "Corner radius", "Corner softness",
-                                     "Vignette", "Vignette size", "Motion", "Settings for"};
+  static const vector<string> PIC = {"TV border", "Aspect", "Scale", "Overscan", "Settings for"};
+  static const vector<string> EFFECTS = {"Signal", "Shader", "Brightness boost", "Curvature", "Corner radius", "Corner softness", "Vignette strength", "Vignette size", "Motion"};
   static const vector<string> CTL = {"Rewind", "Fast-forward", "Pair controllers", "Player 1 buttons", "Player 2 buttons", "Reset buttons to standard"};
-  auto catOf = [](const string& l) { return contains(EMU, l) ? 1 : contains(PIC, l) ? 2 : contains(CTL, l) ? 3 : 0; };
+  auto catOf = [](const string& l) { return contains(EMU, l) ? 1 : contains(PIC, l) ? 2 : contains(EFFECTS, l) ? 3 : contains(CTL, l) ? 4 : 0; };
   for (auto& m : items) if ((adv || !contains(ADVANCED_MENU, m.label)) && catOf(m.label) == cat) kept.push_back(m);
-  orderMenuItems(kept, menuPriority(cat, false));
+  vector<string> order = menuPriority(cat == 3 ? 2 : cat == 4 ? 3 : cat, false);
+  for (string& label : order) if (label == "Vignette") label = "Vignette strength";
+  orderMenuItems(kept, order);
+  // Keep the border selector visible at the top of the Picture tab.
+  if (cat == 2) { auto it = std::find_if(kept.begin(), kept.end(), [](const MenuItem& item) { return item.label == "TV border"; }); if (it != kept.end()) std::rotate(kept.begin(), it, it + 1); }
   return kept;
 }
 static int menuFixedRows() {
@@ -1458,9 +1564,20 @@ static void openMenu() {
   mode = "menu";
   saveSram(false);
 }
+// Picture options which visibly change the game; actions and per-game scope stay in the menu.
+// A value is unavailable when a border fixes it or its parent effect is off.
+static bool unavailableSetting(const string& label) {
+  if (tvBorder && (label == "Aspect" || label == "Scale" || label == "Curvature" || label == "Corner radius" || label == "Corner softness" || label == "Vignette strength" || label == "Vignette size")) return true;
+  return (label == "Corner softness" && cornerRadius == 0) || (label == "Vignette size" && vignette == 0);
+}
+static bool opensCycleMenu(const MenuItem& item) {
+  if (!menuHasTabs || (menuCat != 2 && menuCat != 3) || !item.option() || item.label == "Settings for") return false;
+  if (unavailableSetting(item.label)) return false;
+  return item.choices().size() > 1;
+}
 static void cycleMenuOption(int dir) {
   MenuItem& o = menuItems[menuIndex];
-  if (!o.option()) return;
+  if (!o.option() || unavailableSetting(o.label)) return;
   int n = (int)o.choices().size();
   o.set((o.get() + dir + n) % n);
   auto after = o.after;  // a copy: it may rebuild the menu (Advanced options), freeing o
@@ -1600,17 +1717,18 @@ static vector<SettingItem> settingsItems() {
       {"Reset button mapping", [] { return vector<string>{resetMapArmed ? "Press {A} again to confirm" : "Press {A}"}; }, [] { return 0; },
        [](int) { if (!settingsByA) return; if (!resetMapArmed) { resetMapArmed = true; return; }
                  resetMapArmed = false; for (int pl = 0; pl < 2; pl++) resetPadMap(pl); saveSettings(); showToast("Both players back on the standard layout", 2500); }},
-      {"Aspect", [] { return ASPECTS; }, [] { return aspectMode; }, [](int v) { aspectMode = v; }},
-      {"Scale", [] { return SCALES; }, [] { return scaleMode; }, [](int v) { scaleMode = v; }},
+      {"TV border", [] { return tvBorderChoices(); }, [] { return tvBorderChoice(tvBorder); }, [](int v) { selectTvBorder(TV_BORDER_ORDER[v]); }},
+      {"Aspect", [] { return tvBorder ? vector<string>{"4:3 (TV border)"} : ASPECTS; }, [] { return tvBorder ? 0 : aspectMode; }, [](int v) { if (!tvBorder) aspectMode = v; }},
+      {"Scale", [] { return tvBorder ? vector<string>{"Automatic (TV border)"} : SCALES; }, [] { return tvBorder ? 0 : scaleMode; }, [](int v) { if (!tvBorder) scaleMode = v; }},
       {"Overscan", [] { return CROPS; }, [] { return cropMode; }, [](int v) { cropMode = v; }},
       {"Signal", [] { return SIGNALS; }, [] { return signalMode; }, [](int v) { signalMode = v; }},
-      {"Shader", [] { return SHADERS; }, [] { return shader; }, [](int v) { shader = v; }},
+      {"Shader", [] { return shaderChoices(); }, [] { return shaderChoice(shader); }, [](int v) { shader = SHADER_ORDER[v]; }},
       {"Brightness boost", [] { return BOOSTS; }, [] { return boost; }, [](int v) { boost = v; }},
-      {"Curvature", [] { return CURVATURES; }, [] { return curvature; }, [](int v) { curvature = v; }},
-      {"Corner radius", [] { return CORNER_RADII; }, [] { return cornerRadius; }, [](int v) { cornerRadius = v; }},
-      {"Corner softness", [] { return CORNER_SOFTNESS; }, [] { return cornerSoftness; }, [](int v) { cornerSoftness = v; }},
-      {"Vignette", [] { return VIGNETTES; }, [] { return vignette; }, [](int v) { vignette = v; }},
-      {"Vignette size", [] { return VIGNETTE_SIZES; }, [] { return vignetteSize; }, [](int v) { vignetteSize = v; }},
+      {"Curvature", [] { return borderEffectChoices(CURVATURES, curvature); }, [] { return borderEffectIndex(curvature); }, [](int v) { if (!tvBorder) curvature = v; }},
+      {"Corner radius", [] { return borderEffectChoices(CORNER_RADII, cornerRadiusChoice(cornerRadius)); }, [] { return borderEffectIndex(cornerRadiusChoice(cornerRadius)); }, [](int v) { if (!tvBorder) cornerRadius = cornerRadiusValue(v); }},
+      {"Corner softness", [] { return borderEffectChoices(CORNER_SOFTNESS, cornerSoftness); }, [] { return borderEffectIndex(cornerSoftness); }, [](int v) { if (!tvBorder) cornerSoftness = v; }},
+      {"Vignette strength", [] { return borderEffectChoices(VIGNETTES, vignette); }, [] { return borderEffectIndex(vignette); }, [](int v) { if (!tvBorder) vignette = v; }},
+      {"Vignette size", [] { return borderEffectChoices(VIGNETTE_SIZES, vignetteSize); }, [] { return borderEffectIndex(vignetteSize); }, [](int v) { if (!tvBorder) vignetteSize = v; }},
       {"Stats", [] { return STATS_LEVELS; }, [] { return statsLevel; }, [](int v) { statsLevel = v; }},
       {"Run-ahead", [] { return RUN_AHEADS; }, [] { return runAhead; }, [](int v) { runAhead = v; }},
       {"Frame delay (60 Hz)", [] { return FRAME_DELAYS; }, [] { return frameDelay; }, [](int v) { frameDelay = v; }},
@@ -1634,28 +1752,35 @@ static vector<SettingItem> SETTINGS_ITEMS;
 static bool resetArmed = false;
 static void rebuildSettings();
 // Settings come in categories, cycled with L / R like the game list's tabs.
-static const vector<string> SETTINGS_CATS = {"Emulation", "Picture", "Sound & controls", "App"};
+static const vector<string> SETTINGS_CATS = {"Emulation", "Picture", "Effects", "Controls", "Library", "App"};
 static int settingsCat = 0;  // settingsIndex -1: the cursor is on the category tabs
 static int settingsCatOf(const string& label) {
   static const vector<string> EMU = {"Run-ahead", "Rewind speed", "Fast-forward speed", "Turbo speed", "Quick-resume save", "Auto-load Quick-resume save"};
-  static const vector<string> PIC = {"Aspect", "Scale", "Overscan", "Signal", "Shader", "Brightness boost", "Curvature", "Corner radius", "Corner softness", "Vignette", "Vignette size", "Motion", "Display", "Frame delay (60 Hz)"};
-  static const vector<string> SND = {"Rewind", "Fast-forward", "Volume", "Audio filter", "Audio buffer", "Pair controllers", "Player 1 buttons", "Player 2 buttons", "Reset button mapping"};
-  return contains(EMU, label) ? 0 : contains(PIC, label) ? 1 : contains(SND, label) ? 2 : 3;  // the rest: App
+  static const vector<string> PIC = {"TV border", "Aspect", "Scale", "Overscan", "Motion", "Display"};
+  static const vector<string> EFFECTS = {"Signal", "Shader", "Brightness boost", "Curvature", "Corner radius", "Corner softness", "Vignette strength", "Vignette size"};
+  static const vector<string> CTL = {"Rewind", "Fast-forward", "Volume", "Audio filter", "Audio buffer", "Pair controllers", "Player 1 buttons", "Player 2 buttons", "Reset button mapping"};
+  static const vector<string> LIBRARY = {"ROM folder", "Game list view", "Game details panel", "Game names", "Download missing box art and descriptions", "Download all box art and descriptions"};
+  if (label == "Frame delay (60 Hz)") return 0;
+  return contains(EMU, label) ? 0 : contains(PIC, label) ? 1 : contains(EFFECTS, label) ? 2 : contains(CTL, label) ? 3 : contains(LIBRARY, label) ? 4 : 5;
 }
 static vector<SettingItem> settingsFor(int cat, bool adv) {
   vector<SettingItem> items;
-  if (cat == 3) for (auto& it : settingsItems()) if (it.label == "Theme") items.push_back(it);  // App's first rows
-  if (cat == 3) items.push_back({"Advanced options", [] { return vector<string>{"Hidden", "Shown"}; }, [] { return showAdvanced ? 1 : 0; },
+  if (cat == 5) for (auto& it : settingsItems()) if (it.label == "Theme") items.push_back(it);  // App's first rows
+  if (cat == 5) items.push_back({"Advanced options", [] { return vector<string>{"Hidden", "Shown"}; }, [] { return showAdvanced ? 1 : 0; },
                                  [](int v) { showAdvanced = v != 0; rebuildSettings(); }});
   for (auto& it : settingsItems())
     if ((adv || !contains(ADVANCED_SETTINGS, it.label)) && settingsCatOf(it.label) == cat && it.label != "Theme" && it.label != "Debug logging") items.push_back(it);
-  if (adv && cat == 3) for (auto& it : settingsItems()) if (it.label == "Debug logging") items.push_back(it);
-  if (adv && cat == 3)
+  if (adv && cat == 5) for (auto& it : settingsItems()) if (it.label == "Debug logging") items.push_back(it);
+  if (adv && cat == 5)
     items.push_back({"Reset all settings", [] { return vector<string>{"Press {A}", "Press {A} again to confirm"}; }, [] { return resetArmed ? 1 : 0; },
                      [](int v) { if (resetArmed) { resetArmed = false; resetAllSettings(); applyDisplayMode(); rebuildSettings(); settingsIndex = 0; settingsTop = 0; showToast("All settings reset to defaults"); } else resetArmed = true; }});
-  if (cat == 3) items.push_back({"Licences & credits", [] { return vector<string>{"Press {A}"}; }, [] { return 0; }, [](int) { if (settingsByA) openCredits(); }});
-  if (cat == 3) items.push_back({"Version", [] { return vector<string>{"v" APP_VERSION}; }, [] { return 0; }, nullptr});  // shown, not changeable
-  orderMenuItems(items, menuPriority(cat, true));
+  if (cat == 5) items.push_back({"Licences & credits", [] { return vector<string>{"Press {A}"}; }, [] { return 0; }, [](int) { if (settingsByA) openCredits(); }});
+  if (cat == 5) items.push_back({"Version", [] { return vector<string>{"v" APP_VERSION}; }, [] { return 0; }, nullptr});  // shown, not changeable
+  static const vector<string> libraryOrder = {"Game list view", "Game details panel", "Game names", "Download missing box art and descriptions", "Download all box art and descriptions", "ROM folder"};
+  vector<string> order = cat == 4 ? libraryOrder : menuPriority(cat == 2 ? 1 : cat == 3 ? 2 : cat == 5 ? 3 : cat, true);
+  for (string& label : order) if (label == "Vignette") label = "Vignette strength";
+  orderMenuItems(items, order);
+  if (cat == 1) { auto it = std::find_if(items.begin(), items.end(), [](const SettingItem& item) { return item.label == "TV border"; }); if (it != items.end()) std::rotate(items.begin(), it, it + 1); }
   return items;
 }
 static void rebuildSettings();
@@ -1777,6 +1902,24 @@ static void drawStatsBar() {
 }
 
 static void openMenu();
+// Duimon's original overlay PNGs are loaded one at a time and drawn over the picture.
+static gfx::Image* tvBorderImage = nullptr;
+static int tvBorderLoaded = -1;
+static void drawTvBorder() {
+  const int selected = tvBorderVisible ? tvBorder : 0;
+  if (selected != tvBorderLoaded) {
+    if (tvBorderImage) gfx::imageDestroy(tvBorderImage);
+    tvBorderImage = nullptr; tvBorderLoaded = selected;
+    if (selected > 0) {
+      char path[64]; snprintf(path, sizeof path, "romfs:/tv-borders/%02d.png", selected);
+      int w = 0, h = 0, components = 0;
+      unsigned char* pixels = stbi_load(path, &w, &h, &components, 4);
+      if (pixels && w == 3840 && h == 2160) tvBorderImage = gfx::imageCreateSmooth(w, h, (const uint32_t*)pixels);
+      if (pixels) stbi_image_free(pixels);
+    }
+  }
+  if (tvBorderImage) gfx::imageDraw(tvBorderImage, 0, 0, gfx::SCREEN_W / UI_SCALE, gfx::SCREEN_H / UI_SCALE);
+}
 static void drawGame(bool dim) {
   if (running && !pendingStatePreview.empty() && mode == "running") {
     gfx::pictureDrawClean(picture, picX, picY, picW, picH, picCX, picCY, picCW, picCH);
@@ -1787,7 +1930,10 @@ static void drawGame(bool dim) {
     pendingStatePreview.clear();
     gfx::beginFrame(gfx::Color{0, 0, 0, 1});
   }
-  if (running) gfx::pictureDraw(picture, picX, picY, picW, picH, picCX, picCY, picCW, picCH);
+  if (running) {
+    gfx::pictureDraw(picture, picX, picY, picW, picH, picCX, picCY, picCW, picCH);
+    drawTvBorder();
+  }
   drawStatsBar();
   if (hintUntil && !dim) {
     const char* hint = singleJoyConConnected ? "SL + SR + stick press: Menu" : "L + R + stick press: Menu";
@@ -1802,6 +1948,32 @@ static void drawGame(bool dim) {
     gfx::rect(x, y, w, h, held ? col(C_ACCENT, 0.7f) : gfx::Color{0, 0, 0, 0.45f}, BTN_RADIUS, 1, gfx::rgb(0xffffff, held ? 0.8f : 0.35f));
     textMid("Menu", x + (w - gfx::textWidth("Menu", 18)) / 2, y, h, 18, gfx::rgb(0xffffff, 0.8f));
     addHit(x - 8, y - 8, w + 16, h + 16, [] { if (mode == "running") openMenu(); });
+  }
+}
+
+// Compact picture-adjustment panel. The selected menu row remains intact for Back.
+static void drawCycleMenu() {
+  if (menuIndex < 0 || menuIndex >= (int)menuItems.size()) return;
+  const MenuItem& item = menuItems[menuIndex];
+  if (!item.option()) return;
+  vector<string> choices = item.choices();
+  if (choices.empty()) return;
+  const int value = std::max(0, std::min((int)choices.size() - 1, item.get()));
+  const float w = 560, h = 64, x = (gfx::UI_W - w) / 2, y = gfx::UI_H - h - 18;
+  gfx::rect(x, y, w, h, col(C_PANEL, 0.95f), 10, 1, col(C_LINE));
+  const float backW = 94, gap = 12, selectorRight = x + w - backW - gap - 12;
+  const float selectorW = valueBox(choices[value], selectorRight, y, h, 20, true);
+  textMid(gfx::ellipsize(item.label, std::max(80.0f, selectorRight - selectorW - x - 30), 20), x + 16, y, h, 20, col(C_TEXT));
+  gfx::rect(x + w - backW - 8, y + 9, backW, h - 18, col(C_BG), 7, 1, col(C_LINE));
+  const float kx = x + w - backW + 2, ky = y + (h - 26) / 2;
+  const Color fill = keyFillOf(1), ink = keyInkOf(1);
+  if (singleJoyConConnected) { gfx::rect(kx, ky, 26, 26, fill, 13); drawFaceGlyph(1, kx + (26 - glyphWidth(18)) / 2, ky + (26 - 18 * 1.25f) / 2, 18, ink); }
+  else gfx::badge("B", kx, ky, 26, 26, 13, fill, 15, ink, gfx::BOLD);
+  buttonTextMid("Back", kx + 32, y + 9, h - 18, 18, col(C_TEXT));
+  if (mode == "cycle") {
+    addHit(selectorRight - selectorW - 12, y, selectorW / 2 + 12, h, [] { touchPress |= B_LEFT; });
+    addHit(selectorRight - selectorW / 2, y, selectorW / 2 + 12, h, [] { touchPress |= B_RIGHT; });
+    addHit(x + w - backW - 8, y + 9, backW, h - 18, [] { touchPress |= B_B; });
   }
 }
 
@@ -1849,7 +2021,7 @@ static void drawMenu() {
     float vw = 0;
     addHit(rx, ry, rw, ROW_H, [i] { if (menuIndex == i) touchPress |= B_A; else menuIndex = i; });
     if (m.option()) {
-      vector<string> ch = m.choices(); int v = m.get(); vw = valueBox(ch[std::max(0, std::min((int)ch.size() - 1, v))], rx + rw - 12, ry, ROW_H, rowText(), active) + 16;
+      vector<string> ch = m.choices(); int v = m.get(); const float opacity = gfx::opacity; if (unavailableSetting(m.label)) gfx::opacity *= 0.4f; vw = valueBox(ch[std::max(0, std::min((int)ch.size() - 1, v))], rx + rw - 12, ry, ROW_H, rowText(), active) + 16; gfx::opacity = opacity;
       addHit(rx + rw - 12 - vw - 4, ry, vw + 16, ROW_H, [i] { menuIndex = i; touchPress |= B_RIGHT; });  // a tap: the next choice (a cycle)
     }
     textMid(gfx::ellipsize(m.label, rw - 28 - vw, rowText()), rx + 16, ry, ROW_H, rowText(), col(C_TEXT));
@@ -2267,13 +2439,17 @@ static void handleUi(u64 bits) {
     if (ev.down) { if (settingsIndex >= nItems) { settingsIndex = -1; settingsOnBack = false; return; } settingsIndex++; }  // wraps round to the tabs
     if (settingsIndex < nItems) {
       SettingItem it = SETTINGS_ITEMS[settingsIndex];  // copy: the advanced toggle rebuilds the list
-      if (!it.set) { if (pressed & B_B) { saveSettings(); mode = "browser"; } return; }  // information only (Version)
+      if (!it.set || unavailableSetting(it.label)) { if (pressed & B_B) { saveSettings(); mode = "browser"; } return; }  // information only (Version)
       int n = (int)it.choices().size();
       settingsByA = (pressed & B_A) != 0;
       if (pressed & B_LEFT) it.set((it.get() - 1 + n) % n);
       else if (pressed & (B_RIGHT | B_A)) it.set((it.get() + 1) % n);
     } else if (pressed & B_A) { saveSettings(); mode = "browser"; return; }
     if (pressed & B_B) { saveSettings(); mode = "browser"; }
+  } else if (mode == "cycle") {
+    if (pressed & B_B) { mode = "menu"; return; }
+    if (pressed & B_LEFT) cycleMenuOption(-1);
+    else if (pressed & B_RIGHT) cycleMenuOption(1);
   } else if (mode == "menu") {
     bool lr = menuCombo(bits);
     if (lr && !comboLatch) { comboLatch = true; closeMenu(); return; }
@@ -2313,8 +2489,11 @@ static void handleUi(u64 bits) {
     }
     MenuItem item = menuItems[menuIndex];  // copy: actions may replace the list
     if (item.option()) {
-      if (pressed & B_LEFT) cycleMenuOption(-1);
-      if (pressed & (B_RIGHT | B_A)) cycleMenuOption(1);
+      if (pressed & (B_LEFT | B_RIGHT)) {
+        const bool cycle = opensCycleMenu(item);
+        cycleMenuOption((pressed & B_LEFT) ? -1 : 1);
+        if (cycle) { mode = "cycle"; return; }
+      } else if (pressed & B_A) cycleMenuOption(1);
     } else if (pressed & B_A) item.action();
     if ((pressed & B_B) && mode == "menu") {
       if (menuHasTabs) closeMenu();
@@ -2440,7 +2619,7 @@ static void pollUpdater() {
   } else if (u.phase == updater::IDLE) shown = updater::IDLE;
 }
 
-static PanelFade menuFade, settingsFade;  // (fade.inc)
+static PanelFade menuFade, settingsFade, cycleFade;  // (fade.inc)
 // Settings over the game list, blurred and dark behind, at its fade's opacity.
 static void drawSettingsFaded() {
   const size_t h0 = hits.size();
@@ -2511,7 +2690,7 @@ int main(int argc, char** argv) {
     double tb = nowMs();
     loopGapMs = loopStartPrev ? tb - loopStartPrev : 16.69;  // time since the previous refresh
     loopStartPrev = tb;
-    bool gameView = running && (mode == "running" || mode == "menu" || mode == "ggedit" || mode == "remap" || mode == "message" || mode == "stateslots");
+    bool gameView = running && (mode == "running" || mode == "menu" || mode == "cycle" || mode == "ggedit" || mode == "remap" || mode == "message" || mode == "stateslots");
     gfx::beginFrame(gameView ? gfx::Color{0, 0, 0, 1} : col(C_BG));
     double tc = nowMs();
     // Frame delay: 60 Hz only (at 120 Hz there is half a frame's time to the next refresh).
@@ -2540,7 +2719,7 @@ int main(int argc, char** argv) {
     wasRunning = mode == "running";
     if (mode == "running") runFrame(bits & ~heldFromMenu, bits2 & ~heldFromMenu2, false);
     else {
-      if (mode == "menu" && running && !pauseInMenu) runFrame(0, 0, true);
+      if ((mode == "menu" || mode == "cycle") && running && !pauseInMenu) runFrame(0, 0, true);
       handleUi(uiBits(&pad1, bits) | uiBits(&pad2, bits2));  // both players' controllers drive the menus
     }
     double t = nowMs();
@@ -2549,8 +2728,10 @@ int main(int argc, char** argv) {
     {  // Settings and the in-game menu fade in and out quickly (from and back to the game list or the game only)
       static string drawnMode;
       if (mode != drawnMode) {
-        if (mode == "menu" && running) menuFade.open(drawnMode == "running");
-        else if (drawnMode == "menu") menuFade.close(mode == "running");
+        if (mode == "menu" && running) menuFade.open(drawnMode == "running" || drawnMode == "cycle");
+        else if (drawnMode == "menu") menuFade.close(mode == "running" || mode == "cycle");
+        if (mode == "cycle") cycleFade.open(true);
+        else if (drawnMode == "cycle") cycleFade.close(true);
         if (mode == "settings") settingsFade.open(drawnMode == "browser");
         else if (drawnMode == "settings") settingsFade.close(mode == "browser");
         drawnMode = mode;
@@ -2568,7 +2749,7 @@ int main(int argc, char** argv) {
     }
     if (toastUntil && t > toastUntil) toastUntil = 0;
     if (hintUntil && t > hintUntil) hintUntil = 0;
-    if (gameView != (running && (mode == "running" || mode == "menu" || mode == "ggedit" || mode == "remap" || mode == "message" || mode == "stateslots"))) gfx::beginFrame(running ? gfx::Color{0, 0, 0, 1} : col(C_BG));
+    if (gameView != (running && (mode == "running" || mode == "menu" || mode == "cycle" || mode == "ggedit" || mode == "remap" || mode == "message" || mode == "stateslots"))) gfx::beginFrame(running ? gfx::Color{0, 0, 0, 1} : col(C_BG));
     // Motion: while a game plays at 120 Hz (not under the menu or its fade, nor for a screenshot), a
     // new frame's two refreshes are CRT glow (beamOn) or an in-between frame and the frame (interpOn).
     const bool motionOn = beamMode > 0 && motionReady() && mode == "running" && menuFade.alpha() <= 0 && !captureRequested;
@@ -2580,12 +2761,17 @@ int main(int argc, char** argv) {
     }
     // The picture and everything over it (drawn again for the second refresh at 120 Hz).
     auto drawScene = [&] {
-      if (running && (mode == "running" || mode == "menu" || mode == "ggedit" || mode == "remap" || mode == "message" || mode == "stateslots")) {
+      if (running && (mode == "running" || mode == "menu" || mode == "cycle" || mode == "ggedit" || mode == "remap" || mode == "message" || mode == "stateslots")) {
         drawGame(mode != "running");
-        if (mode == "menu" || (mode == "running" && menuFade.alpha() > 0)) {  // (closed: it fades out over the game)
+        if (mode == "menu" || ((mode == "running" || mode == "cycle") && menuFade.alpha() > 0)) {  // (closed: it fades out over the game)
           const size_t h0 = hits.size();
           gfx::opacity = menuFade.alpha(); drawMenu(); gfx::opacity = 1;
           if (mode != "menu") hits.resize(h0);  // (its touch targets went with it)
+        }
+        if (mode == "cycle" || (mode == "menu" && cycleFade.alpha() > 0)) {
+          const size_t h0 = hits.size();
+          gfx::opacity = cycleFade.alpha(); drawCycleMenu(); gfx::opacity = 1;
+          if (mode != "cycle") hits.resize(h0);
         }
         if (mode == "remap") { drawMenuBackdrop(); drawRemap(); }
         if (mode == "ggedit") drawCodeEditor();
@@ -2623,7 +2809,7 @@ int main(int argc, char** argv) {
     // A 50 Hz game with VRR: the screen refreshes when a frame arrives, so the frame is finished
     // first (the GPU's own finishing time varies by up to ~1.5 ms) and then presented at its exact
     // 50 Hz time, slept for and the last half millisecond waited out precisely.
-    if (palGame() && dispVrr && (mode == "running" || (mode == "menu" && !pauseInMenu))) {
+    if (palGame() && dispVrr && (mode == "running" || ((mode == "menu" || mode == "cycle") && !pauseInMenu))) {
       const double period = 1000.0 / PAL_RATE;
       gfx::finishDrawing();
       double tnow = nowMs();
@@ -2679,7 +2865,7 @@ int main(int argc, char** argv) {
       noteShown(shownAt); lastShownAt = shownAt;
     }
     pollDisplay(after);
-    if (running && (mode == "running" || (mode == "menu" && !pauseInMenu))) playAccumSec += std::min(loopGapMs, 100.0) / 1000.0;
+    if (running && (mode == "running" || ((mode == "menu" || mode == "cycle") && !pauseInMenu))) playAccumSec += std::min(loopGapMs, 100.0) / 1000.0;
     if (running && after - playSavedAt >= 300000) { playSavedAt = after; flushPlaytime(running->name); }
     swapAcc += gfx::swapMs; waitAcc += gfx::waitMs; swapN++; if (gfx::swapMs > swapMax) swapMax = gfx::swapMs;
     updateStats(after);
