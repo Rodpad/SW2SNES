@@ -1561,12 +1561,15 @@ static vector<MenuItem> menuItemsFor(int cat, bool adv) {
   static const vector<string> EFFECTS = {"Signal", "Shader", "Brightness boost", "Curvature", "Corner radius", "Corner softness", "Vignette strength", "Vignette size", "Motion"};
   static const vector<string> CTL = {"Rewind", "Fast-forward", "Pair controllers", "Player 1 buttons", "Player 2 buttons", "Reset buttons to standard"};
   auto catOf = [](const string& l) { return contains(EMU, l) ? 1 : contains(PIC, l) ? 2 : contains(EFFECTS, l) ? 3 : contains(CTL, l) ? 4 : 0; };
-  for (auto& m : items) if ((adv || !contains(ADVANCED_MENU, m.label)) && catOf(m.label) == cat) kept.push_back(m);
+  for (auto& m : items) if ((adv || !contains(ADVANCED_MENU, m.label)) && (catOf(m.label) == cat || (cat == 3 && m.label == "Settings for"))) kept.push_back(m);
   vector<string> order = menuPriority(cat == 3 ? 2 : cat == 4 ? 3 : cat, false);
   for (string& label : order) if (label == "Vignette") label = "Vignette strength";
   orderMenuItems(kept, order);
-  // Keep the border selector visible at the top of the Picture tab.
-  if (cat == 2) { auto it = std::find_if(kept.begin(), kept.end(), [](const MenuItem& item) { return item.label == "TV border"; }); if (it != kept.end()) std::rotate(kept.begin(), it, it + 1); }
+  // "Settings for" heads Picture and Effects, with the border selector next in Picture.
+  for (const char* first : {"TV border", "Settings for"}) {
+    auto it = std::find_if(kept.begin(), kept.end(), [&](const MenuItem& item) { return item.label == first; });
+    if (it != kept.end()) std::rotate(kept.begin(), it, it + 1);
+  }
   return kept;
 }
 static int menuFixedRows() {
@@ -2795,6 +2798,7 @@ int main(int argc, char** argv) {
     // Save screenshot: only once the in-game and cycle menus have fully faded out,
     // so the capture shows the game alone (checked before drawing this frame).
     const bool overlaysGone = menuFade.alpha() <= 0 && cycleFade.alpha() <= 0;
+    toastRaise = mode == "cycle" || cycleFade.alpha() > 0 ? 72 : 0;  // (messages go above the cycle menu, not over it)
     drawScene();
     if (captureRequested && mode == "running" && overlaysGone) {
       captureRequested = false;

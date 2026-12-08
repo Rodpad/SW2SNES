@@ -11,7 +11,7 @@ include $(DEVKITPRO)/libounce/switch2_rules
 
 APP_TITLE	:=	SW2SNES
 APP_AUTHOR	:=	Rodpad
-APP_VERSION	:=	1.6.2-exp.29
+APP_VERSION	:=	1.6.2-exp.30
 
 TARGET		:=	sw2snes
 BUILD		:=	build
