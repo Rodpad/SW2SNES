@@ -15,6 +15,8 @@
 #include <map>
 #include <set>
 #include <string>
+#include <atomic>
+#include <mutex>
 #include <vector>
 
 #include "audio.h"
@@ -127,6 +129,7 @@ static const vector<int> TV_BORDER_ORDER = {0, 11, 14, 12, 15, 3, 13, 19, 16, 7,
 static vector<string> tvBorderChoices() { vector<string> names; for (int id : TV_BORDER_ORDER) names.push_back(TV_BORDERS[id]); return names; }
 static int tvBorderChoice(int id) { auto i = std::find(TV_BORDER_ORDER.begin(), TV_BORDER_ORDER.end(), id); return i == TV_BORDER_ORDER.end() ? 0 : (int)(i - TV_BORDER_ORDER.begin()); }
 static int tvBorder = 0;
+static bool tvBorderDirty = false;
 static const vector<string> ASPECTS = {"1:1", "8:7", "4:3", "Stretch"}, SCALES = {"Integer", "Fit"}, CROPS = {"Show all", "Hide sides", "Hide all edges"};
 static const vector<string> CRT_STYLES = {"Off", "Scanlines", "Soft scanlines", "Bold scanlines", "Aperture grille", "Scanlines + grille",
                                           "Slot mask", "Shadow mask", "Dot mask", "LCD matrix", "Screen door"};
@@ -230,11 +233,20 @@ static void applyTvBorderEffects() {
     curvature = 2; cornerRadius = 2; cornerSoftness = 3; vignette = 2; vignetteSize = 2;
   }
 }
-static void selectTvBorder(int value) {
+static void activateTvBorder(int value) {
   if (value == tvBorder) return;
   if (!tvBorder && value) noBorderEffects = currentNoBorderEffects();
   tvBorder = value;
   if (tvBorder) applyTvBorderEffects(); else restoreNoBorderEffects();
+}
+// Keep the previous border active until the requested image is ready.
+static int pendingTvBorder = -1;
+static int requestedTvBorder() { return pendingTvBorder >= 0 ? pendingTvBorder : tvBorder; }
+static void selectTvBorder(int value) {
+  tvBorderDirty = true;
+  if (!value) { pendingTvBorder = -1; activateTvBorder(0); }
+  else if (value == tvBorder) pendingTvBorder = -1;
+  else pendingTvBorder = value;
 }
 static vector<string> borderEffectChoices(const vector<string>& choices, int current) {
   return tvBorder ? vector<string>{choices[current] + " (TV border)"} : choices;
@@ -549,6 +561,7 @@ static Json settingsJson(const GameVals& g) {
   return j;
 }
 static void saveSettings() {
+  tvBorderDirty = false;
   GameVals g = running && running->perGame ? running->globalVals : gameValues();
   if (running && running->perGame && !writeText(running->base + ".settings.json", gameJson(gameValues()).dump())) record("Game settings save failed");
   if (!writeText(SETTINGS(), settingsJson(g).dump())) record("Settings save failed");
@@ -922,6 +935,7 @@ static void showFrame() {
 static void applyCrt() {
   if (!picture) return;
   gfx::pictureSetShader(picture, shader);
+  gfx::pictureSetUpscale(picture, (float)(H / logH()));
   gfx::pictureSetBoost(picture, BOOST_K[boost]);
   {
     float dec[4] = {0.0f, 1.0f, 0.0f, 1.0f};  // NTSC decode: no hue shift, normal saturation
@@ -1448,8 +1462,10 @@ static const vector<string> MENU_CATS = {"Game", "Emulation", "Picture", "Effect
 static int menuCat = 0;  // menuIndex -1: the cursor is on the category tabs
 static void showMenuItems(const string& title, const vector<MenuItem>& items) { menuItems = items; menuTitle = title; menuIndex = 0; menuTop = 0; menuHasTabs = false; }
 static bool captureRequested = false;
-static void closeMenu() { if (running) { mode = "running"; if (pauseInMenu) resetClock(); } }
+static void closeMenu() { if (tvBorderDirty) saveSettings(); if (running) { mode = "running"; if (pauseInMenu) resetClock(); } }
 static void pictureChanged() { fitPicture(); applyCrt(); saveSettings(); }
+static void borderPictureChanged() { fitPicture(); applyCrt(); tvBorderDirty = true; }
+static void borderSelectionChanged() { if (pendingTvBorder < 0) borderPictureChanged(); }
 static void setPerGame(bool on) {
   if (on == running->perGame) return;
   if (on) { running->perGame = true; saveSettings(); showToast("Settings saved for this game"); }
@@ -1501,7 +1517,7 @@ static vector<MenuItem> menuItemsFor(int cat, bool adv) {
       act("Quit game", [] { closeMenu(); fadeThen([] { if (running) quitGame(); }); }),  // (the menu goes first: the game fades)
       opt("Run-ahead", [] { return RUN_AHEADS; }, [] { return runAhead; }, [](int v) { runAhead = v; }, saveSettings),
       opt("Stats", [] { return STATS_LEVELS; }, [] { return statsLevel; }, [](int v) { statsLevel = v; }, [] { resetGraph(); saveSettings(); }),
-      opt("TV border", [] { return tvBorderChoices(); }, [] { return tvBorderChoice(tvBorder); }, [](int v) { selectTvBorder(TV_BORDER_ORDER[v]); }, pictureChanged),
+      opt("TV border", [] { return tvBorderChoices(); }, [] { return tvBorderChoice(requestedTvBorder()); }, [](int v) { selectTvBorder(TV_BORDER_ORDER[v]); }, borderSelectionChanged),
       opt("Aspect", [] { return tvBorder ? vector<string>{"4:3 (TV border)"} : ASPECTS; }, [] { return tvBorder ? 0 : aspectMode; }, [](int v) { if (!tvBorder) aspectMode = v; }, pictureChanged),
       opt("Scale", [] { return tvBorder ? vector<string>{"Automatic (TV border)"} : vector<string>{scaleLabel(0), scaleLabel(1)}; }, [] { return tvBorder ? 0 : scaleMode; }, [](int v) { if (!tvBorder) scaleMode = v; }, pictureChanged),
       opt("Overscan", [] { return CROPS; }, [] { return cropMode; }, [](int v) { cropMode = v; }, pictureChanged),
@@ -1717,7 +1733,7 @@ static vector<SettingItem> settingsItems() {
       {"Reset button mapping", [] { return vector<string>{resetMapArmed ? "Press {A} again to confirm" : "Press {A}"}; }, [] { return 0; },
        [](int) { if (!settingsByA) return; if (!resetMapArmed) { resetMapArmed = true; return; }
                  resetMapArmed = false; for (int pl = 0; pl < 2; pl++) resetPadMap(pl); saveSettings(); showToast("Both players back on the standard layout", 2500); }},
-      {"TV border", [] { return tvBorderChoices(); }, [] { return tvBorderChoice(tvBorder); }, [](int v) { selectTvBorder(TV_BORDER_ORDER[v]); }},
+      {"TV border", [] { return tvBorderChoices(); }, [] { return tvBorderChoice(requestedTvBorder()); }, [](int v) { selectTvBorder(TV_BORDER_ORDER[v]); }},
       {"Aspect", [] { return tvBorder ? vector<string>{"4:3 (TV border)"} : ASPECTS; }, [] { return tvBorder ? 0 : aspectMode; }, [](int v) { if (!tvBorder) aspectMode = v; }},
       {"Scale", [] { return tvBorder ? vector<string>{"Automatic (TV border)"} : SCALES; }, [] { return tvBorder ? 0 : scaleMode; }, [](int v) { if (!tvBorder) scaleMode = v; }},
       {"Overscan", [] { return CROPS; }, [] { return cropMode; }, [](int v) { cropMode = v; }},
@@ -1902,24 +1918,7 @@ static void drawStatsBar() {
 }
 
 static void openMenu();
-// Duimon's original overlay PNGs are loaded one at a time and drawn over the picture.
-static gfx::Image* tvBorderImage = nullptr;
-static int tvBorderLoaded = -1;
-static void drawTvBorder() {
-  const int selected = tvBorderVisible ? tvBorder : 0;
-  if (selected != tvBorderLoaded) {
-    if (tvBorderImage) gfx::imageDestroy(tvBorderImage);
-    tvBorderImage = nullptr; tvBorderLoaded = selected;
-    if (selected > 0) {
-      char path[64]; snprintf(path, sizeof path, "romfs:/tv-borders/%02d.png", selected);
-      int w = 0, h = 0, components = 0;
-      unsigned char* pixels = stbi_load(path, &w, &h, &components, 4);
-      if (pixels && w == 3840 && h == 2160) tvBorderImage = gfx::imageCreateSmooth(w, h, (const uint32_t*)pixels);
-      if (pixels) stbi_image_free(pixels);
-    }
-  }
-  if (tvBorderImage) gfx::imageDraw(tvBorderImage, 0, 0, gfx::SCREEN_W / UI_SCALE, gfx::SCREEN_H / UI_SCALE);
-}
+#include "tvborder.inc"
 static void drawGame(bool dim) {
   if (running && !pendingStatePreview.empty() && mode == "running") {
     gfx::pictureDrawClean(picture, picX, picY, picW, picH, picCX, picCY, picCW, picCH);
@@ -2724,6 +2723,7 @@ int main(int argc, char** argv) {
     }
     double t = nowMs();
     pollUpdater();
+    pollTvBorder();
     hits.clear();  // drawing below registers this frame's touch targets
     {  // Settings and the in-game menu fade in and out quickly (from and back to the game list or the game only)
       static string drawnMode;
@@ -2880,6 +2880,7 @@ int main(int argc, char** argv) {
   gfx::imageDestroy(graphImage);
   gfx::pictureDestroy(picture);
   audio::shutdown();
+  stopTvBorderWorker();
   gfx::shutdown();
   record("exit");
   if (logFile) fclose(logFile);
