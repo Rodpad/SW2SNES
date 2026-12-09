@@ -24,51 +24,59 @@ Settings, saves and play time are kept in `/switch/sw2snes/` on the SD card.
 
 ### Updating
 
-Replace `/switch/sw2snes/sw2snes.nro` with the one from the newest release. Settings,
-saves, save states and play time are kept in `/switch/sw2snes/` and are not touched
-by an update. (Close SW2SNES on the console before uploading over FTP; a running
-app's file cannot be replaced.)
+SW2SNES checks for a new version each time you open it, as long as your Switch 2 is
+connected to the internet. When one is available, you can download and install it
+right there in the app, and it restarts on the new version.
+
+You can also check yourself at any time: go to **Settings → App → Check for updates**.
+In the same place you can choose **Stable** (tested releases) or **Preview** (new
+features earlier), and turn the check at launch on or off.
+
+Your settings, saves, save states and play time are never touched by an update.
+
+If your copy is older and can't update itself, download `sw2snes.nro` from the
+[latest release](https://github.com/Rodpad/SW2SNES/releases/latest) and copy it over
+`/switch/sw2snes/sw2snes.nro` on your SD card (close SW2SNES first if you copy it over FTP).
 
 ## Features
 
-- **Box art browsing, scraped on the console:** browse your games as a grid of box covers or as a
-  list, with a details panel showing the box in 3D (front, back and sides; drag to turn it), the
-  title, publisher, year, genre, region and description. Box art and details are downloaded on
-  the console from [ScreenScraper](https://www.screenscraper.fr), with no account needed and no PC
-  required (Settings > App > Download missing box art and descriptions; the app offers it the first
-  time games have none). Four views (List, List & details, Grid, Grid & details) on the right stick
-  press; with details downloaded, the list shows each game's proper title
+- **Browse your collection** as a list or a grid, with favourites, recent games, search and
+  sorting. Download cover art and game details from [ScreenScraper](https://www.screenscraper.fr)
+  directly on your Switch 2. In the details view, turn the 3D box with the right stick or by touch.
+  Press the right stick to change views.
 - Snes9x (libretro), including its enhancement-chip support (SuperFX, SA-1, DSP-n, CX4, S-DD1, SPC7110 and others)
 - Hi-res and interlaced modes (512 wide, 448/478 high)
-- Low input latency: one frame in flight, run-ahead (1–2 frames), frame delay at 60 Hz
-- 120 Hz where the screen supports it (the Switch 2 screen, 120 Hz TVs), otherwise 60 Hz: each frame shown for two refreshes,
-  so frame times are perfectly even
-- Rewind (hold ZL) and fast-forward (hold or toggle ZR)
-- GPU shaders: CRT-Royale (lite), CRT-Geom, CRT-Lottes, CRT-Easymode, CRT-Aperture,
-  zfast CRT, LCD grid, Scale2x, sharp bilinear, bilinear
-- NTSC signal simulation (composite, composite with dot crawl, S-Video)
-- Curvature (Very light to Strong), rounded corners with soft edges, vignette and brightness boost
-- Motion (at 120 Hz): CRT beam simulator (LCD or OLED), each frame shown as two refreshes of a rolling,
-  CRT-like scan for sharper motion at the same brightness; BFI (black frame insertion, docked) for the
-  sharpest motion at half the brightness; or framegen, an in-between frame from each part of the
-  picture's motion for smoother 120 fps movement (the frame itself one refresh later). In 50 Hz games
-  (with VRR) BFI and framegen only
-- 50 Hz (PAL) games run at 50 frames a second: with VRR on the Switch 2 screen, evenly paced
-- Aspect ratio, integer or fit scaling, overscan
-- 4 save-state slots per game, battery saves, and a Quick-resume save made when you quit (which can load by itself next time)
-- Two players, with separate button mapping and turbo for each
+- **Responsive controls:** reduce input delay with run-ahead and frame delay settings.
+- **Smooth display:** use 120 Hz on the Switch 2 screen or a compatible TV or monitor
+  when docked. PAL games can also use VRR on supported handheld and docked displays.
+- **Rewind and fast-forward:** hold ZL to rewind, and hold ZR to speed the game up (or set it to
+  toggle). Pick the game speed in Settings, from 1.5x to 4x. You can also move
+  fast-forward to another button in the button mapping screen.
+- **Picture filters:** choose CRT-Royale (lite), CRT-Geom, CRT-Lottes, CRT-Easymode, CRT-Aperture,
+  zfast CRT, LCD grid, Scale2x, Scale3x, Scale4x, sharp bilinear, bilinear
+- **Classic video look:** simulate composite or S-Video, with optional dot crawl.
+- **Picture adjustments:** add screen curvature, rounded corners or a vignette, and adjust brightness.
+- **Motion at 120 Hz:** use Framegen for smoother movement, CRT beam simulation for a
+  classic display effect, or BFI for sharper motion when docked. PAL games support BFI and
+  Framegen when VRR is available on the Switch 2 screen or a compatible docked display.
+- **PAL games:** play 50 Hz games at their intended speed, with VRR pacing on supported displays.
+- **Picture size:** adjust the aspect ratio, scaling and overscan crop.
+- **TV borders:** frame the game in one of 10 TV overlays by Duimon, from a classic grille
+  to a RetroArch-style set, with night versions for a darker room. Each border sets up the matching
+  picture effects and fits the game into the screen for you. Choose one in Picture settings, for
+  all games or just one.
+- **Save your progress:** use four save-state slots per game, in-game saves and optional Quick-resume when you return.
+- **Two-player controls:** customise buttons and turbo for each player.
 - Game list with All / Favourites / Recent tabs, search, sorting (name, last played, date added),
   Last Played dates and time played; games are found in subfolders of the ROM folder too
 - Touch on every screen (tap, hold to highlight, drag to scroll), with an on-screen Menu button
   during play; UI size Normal (larger, easier to tap) or Compact
-- Themes: Dark, Light, Black, Blue, Purple, Red, Green, Orange, Retro and Retro Colour
-- Updates from inside the app: Settings -> App -> Check for updates downloads the newest version from GitHub,
-  installs it and restarts. Updates: Stable (tested versions) or Preview (new features first)
+- **Themes:** choose Dark, Light, Black, Blue, Purple, Red, Green, Orange, Retro or Retro Colour.
 - Button remapping screen per player (all games, or one game), including turbo and stick directions
 - Single Joy-Cons held sideways work as a controller, with position-based button hints
 - Game Genie and Pro Action Replay codes (on-screen editor)
-- Zipped ROMs (`.zip` with a `.sfc`/`.smc` inside)
-- Per-game or global settings; advanced options can be hidden
+- **ZIP support:** play a `.sfc` or `.smc` game inside a `.zip` file.
+- **Make settings your own:** use global settings or customise individual games, with advanced options when needed.
 
 ## Controls
 
@@ -152,6 +160,7 @@ It also includes:
 - curl (curl licence), Mbed TLS (Apache 2.0), stb_image (MIT / public domain) and the
   Mozilla CA certificates (MPL 2.0), for downloading box art and game details
 
+- TV borders by Duimon, included unmodified under CC BY-NC-ND 4.0 (see `licenses/Duimon-TV-overlays.txt`)
 - Date formats from the Unicode CLDR (Unicode licence)
 
 Their licence texts are in `licenses/`.
